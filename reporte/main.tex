@@ -1,0 +1,741 @@
+\documentclass[12pt,a4paper]{article}
+
+% ============================================================
+% Paquetes
+% ============================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage{lmodern}
+\usepackage{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{siunitx}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{longtable}
+\usepackage{bm}
+\usepackage{mathtools}
+
+\geometry{
+    left=2.7cm,
+    right=2.7cm,
+    top=2.6cm,
+    bottom=2.6cm
+}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue
+}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.65em}
+
+\newcommand{\tituloTrabajo}{
+Reproducción y extensión de una metodología EDMD--Koopman--CLF--SOS para síntesis de control basada en datos
+}
+\newcommand{\estudiante}{Juan David Guevara}
+\newcommand{\profesor}{Duvan Ándres Tellez}
+\newcommand{\asignatura}{Grupo de Investigación}
+\newcommand{\programa}{Ingeniería de Sistemas}
+\newcommand{\institucion}{Universidad Distrital Francisco José de Caldas}
+\newcommand{\fechaEntrega}{03 de Diciembre de 2026}
+
+% ============================================================
+\begin{document}
+
+% ============================================================
+% Portada
+% ============================================================
+\begin{titlepage}
+    \centering
+
+    {\Large \institucion \par}
+    \vspace{0.4cm}
+    {\large \programa \par}
+    \vspace{1.5cm}
+
+    {\bfseries\LARGE \tituloTrabajo \par}
+
+    \vspace{1.8cm}
+
+    {\large
+    \textbf{Artículo de referencia:}\\
+    \textit{Synthesizing Control Laws from Data using Sum-of-Squares Optimization}
+    \par}
+
+    \vfill
+
+    \begin{tabular}{ll}
+        \textbf{Estudiante:} & \estudiante\\
+        \textbf{Profesor:} & \profesor\\
+        \textbf{Asignatura:} & \asignatura\\
+        \textbf{Fecha:} & \fechaEntrega
+    \end{tabular}
+
+    \vfill
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================
+\section{Introducción}
+% ============================================================
+
+El diseño de controladores para sistemas no lineales suele requerir un modelo dinámico preciso de la planta. Sin embargo, en aplicaciones donde el modelo es desconocido o costoso de identificar, las metodologías basadas en datos ofrecen una alternativa para extraer información útil directamente de trayectorias observadas.
+
+El artículo de Bramburger, Dahdah y Forbes propone una metodología que integra Extended Dynamic Mode Decomposition (EDMD), teoría del operador de Koopman, funciones de Lyapunov de control (CLF) y optimización Sum-of-Squares (SOS) con el objetivo de sintetizar leyes de control polinomiales directamente a partir de datos \cite{bramburger2024}. La idea central consiste en aproximar mediante EDMD la derivada de Lie de una función de Lyapunov candidata y utilizar dicha aproximación dentro de un problema de optimización SOS.
+
+El presente trabajo se desarrolló en dos etapas. En primer lugar se realizó una reproducción computacional del experimento de péndulo invertido presentado por los autores, conservando los parámetros y la estructura metodológica del trabajo original. En segundo lugar se extendió la metodología a una planta no lineal distinta: un sistema de levitación magnética (MAGLEV), cuyo punto de operación es inestable en lazo abierto.
+
+El objetivo de la extensión fue evaluar si el procedimiento puede adaptarse a una planta diferente y, en particular, estudiar qué modificaciones son necesarias cuando no se dispone inicialmente de una función de Lyapunov específica para la nueva planta.
+
+% ============================================================
+\section{Artículo y método de referencia}
+% ============================================================
+
+\subsection{Problema abordado}
+
+El artículo \textit{Synthesizing Control Laws from Data using Sum-of-Squares Optimization} presenta un procedimiento para sintetizar controladores a partir de datos sin realizar como etapa intermedia una identificación completa del modelo dinámico no lineal \cite{bramburger2024}.
+
+Se considera un sistema no lineal control-afín de la forma
+
+\begin{equation}
+    \dot{x}
+    =
+    f(x)
+    +
+    \sum_{i=1}^{m} g_i(x)u_i,
+\end{equation}
+
+junto con una función de Lyapunov candidata $V(x)$. Para lograr estabilidad se busca una ley de control que haga negativa su derivada:
+
+\begin{equation}
+    \dot{V}(x)
+    =
+    \nabla V(x)^{T}\dot{x}
+    <0.
+\end{equation}
+
+En lugar de calcular esta derivada a partir de un modelo identificado explícitamente, el artículo utiliza EDMD para aproximar la evolución de funciones observables y construir una aproximación de la derivada de Lie.
+
+\subsection{EDMD y aproximación de Koopman}
+
+A partir de datos del tipo
+
+\begin{equation}
+    (x_k,u_k,y_k),
+\end{equation}
+
+donde $y_k$ representa el estado posterior a un intervalo de muestreo, se evalúan diccionarios de funciones observables. EDMD busca una aproximación matricial del operador de Koopman mediante un problema de mínimos cuadrados.
+
+En términos generales, se construye una matriz $K$ tal que
+
+\begin{equation}
+    \Phi
+    \approx
+    \Psi K^{T}.
+\end{equation}
+
+A partir de $K$ y del intervalo de muestreo $\Delta t$ se aproxima un generador continuo:
+
+\begin{equation}
+    L
+    \approx
+    \frac{K-I}{\Delta t}.
+\end{equation}
+
+La función de Lyapunov debe pertenecer al espacio generado por el diccionario de observables. Esto permite expresar la aproximación de su derivada de Lie como un polinomio en los estados.
+
+\subsection{Optimización Sum-of-Squares}
+
+Una vez obtenida una aproximación polinomial de $\dot V$, la ley de control se parametriza también como un polinomio. La condición de estabilidad se relaja a restricciones SOS sobre un dominio semialgebraico.
+
+El artículo utiliza además una penalización $L_1$ sobre los coeficientes del controlador para favorecer soluciones dispersas:
+
+\begin{equation}
+    \min \|C\|_1.
+\end{equation}
+
+El problema resultante se resuelve como un programa semidefinido.
+
+\subsection{Caso del péndulo invertido}
+
+El caso de estudio del artículo es el péndulo invertido sobre un carro, descrito por
+
+\begin{equation}
+    \ddot{\theta}
+    =
+    \sin(\theta)
+    -
+    0.1\dot{\theta}
+    -
+    \cos(\theta)u.
+\end{equation}
+
+La función de Lyapunov candidata utilizada es
+
+\begin{equation}
+    V_{\mathrm{pend}}(\theta,\dot{\theta})
+    =
+    \frac{1}{2}\dot{\theta}^{2}
+    +
+    1-\cos(\theta)
+    +
+    \alpha\left(1-\cos^{3}(\theta)\right),
+\end{equation}
+
+con $\alpha=100$ en el experimento principal.
+
+Mediante las variables levantadas
+
+\begin{equation}
+    x_1=\cos(\theta),
+    \qquad
+    x_2=\sin(\theta),
+    \qquad
+    x_3=\dot{\theta},
+\end{equation}
+
+la función se transforma en el polinomio
+
+\begin{equation}
+    V_{\mathrm{pend}}(x)
+    =
+    \frac{1}{2}x_3^2
+    +
+    1-x_1
+    +
+    \alpha(1-x_1^3).
+\end{equation}
+
+La ley de control publicada por los autores es
+
+\begin{equation}
+    u_{\mathrm{art}}(x)
+    =
+    212.5755\,x_1x_2
+    +
+    54.1296\,x_1x_3.
+\end{equation}
+
+% ============================================================
+\section{Procedimiento de reproducción}
+% ============================================================
+
+\subsection{Configuración}
+
+La reproducción computacional se realizó en Python utilizando el repositorio de los autores y manteniendo los parámetros principales del experimento original:
+
+\begin{table}[H]
+\centering
+\caption{Parámetros principales de la reproducción.}
+\begin{tabular}{lc}
+\toprule
+Parámetro & Valor\\
+\midrule
+Semilla & 9234\\
+Número de trayectorias & 20\\
+$\Delta t$ & 0.01 s\\
+$\alpha$ & 100\\
+$\eta^2$ & 0.95\\
+Grado máximo de $\phi$ & 3\\
+Grado máximo de $\psi$ & 4\\
+Grado máximo del controlador & 4\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Se generaron trayectorias sintéticas con entradas sinusoidales y se construyeron las variables levantadas
+
+\begin{equation}
+    x_1=\cos(\theta),
+    \qquad
+    x_2=\sin(\theta),
+    \qquad
+    x_3=\dot{\theta}.
+\end{equation}
+
+Posteriormente se construyeron los diccionarios de observables, se obtuvo la aproximación EDMD, se calculó el generador, se aproximó la derivada de Lie y se resolvió el problema SOS utilizando MOSEK.
+
+\subsection{Controlador reproducido}
+
+La reproducción obtuvo la ley de control
+
+\begin{equation}
+    \boxed{
+    u_{\mathrm{rep}}(x)
+    =
+    201.9098\,x_1x_2
+    +
+    57.0527\,x_1x_3
+    }.
+\end{equation}
+
+La estructura polinomial coincide con la publicada, pero los coeficientes presentan diferencias relativas cercanas al $5\%$.
+
+\begin{table}[H]
+\centering
+\caption{Comparación de coeficientes del controlador.}
+\begin{tabular}{lccc}
+\toprule
+Término & Artículo & Reproducción & Error relativo\\
+\midrule
+$x_1x_2$ & 212.5755 & 201.9098 & 5.02\%\\
+$x_1x_3$ & 54.1296 & 57.0527 & 5.40\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comparación dinámica}
+
+Para comparar ambos controladores bajo las mismas condiciones se simuló el controlador publicado y el reproducido desde la misma condición inicial. Los resultados se resumen en la Tabla \ref{tab:comparacion_repro}.
+
+\begin{table}[H]
+\centering
+\caption{Comparación dinámica entre el controlador publicado y el reproducido.}
+\label{tab:comparacion_repro}
+\begin{tabular}{lcc}
+\toprule
+Métrica & Publicado & Reproducido\\
+\midrule
+Tiempo de establecimiento [s] & 2.01 & 2.21\\
+Máximo $|u|$ & 29.6984 & 28.2084\\
+$\int u(t)^2\,dt$ & 73.6946 & 59.1637\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ambos controladores estabilizaron el péndulo. El controlador publicado resultó ligeramente más rápido, mientras que el reproducido empleó un esfuerzo de control menor bajo las condiciones evaluadas.
+
+% ============================================================
+\section{Extensión propuesta: planta MAGLEV}
+% ============================================================
+
+\subsection{Modelo no lineal}
+
+Como extensión se seleccionó una planta de levitación magnética con tres estados físicos:
+
+\begin{equation}
+    x_b=\text{distancia},
+    \qquad
+    v_b=\dot{x}_b,
+    \qquad
+    i_c=\text{corriente de la bobina},
+\end{equation}
+
+y entrada de control $v_c$, correspondiente al voltaje aplicado al electroimán.
+
+El modelo utilizado es
+
+\begin{align}
+    \dot{x}_b &= v_b,\\
+    \dot{v}_b &=
+    g-
+    \frac{K_m i_c^2}
+    {2M_bx_b^2},\\
+    \dot{i}_c &=
+    \frac{v_c-(R_c+R_s)i_c}{L_c}.
+\end{align}
+
+El punto de operación seleccionado fue
+
+\begin{equation}
+    x_{eq}=6\text{ mm}.
+\end{equation}
+
+A partir de la condición de equilibrio se obtuvieron aproximadamente
+
+\begin{equation}
+    i_{eq}=0.857575\text{ A},
+    \qquad
+    v_{eq}=9.433323\text{ V}.
+\end{equation}
+
+\IfFileExists{figuras/planta_maglev.png}{
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figuras/planta_maglev.png}
+    \caption{Esquema conceptual de la planta de levitación magnética utilizada en la extensión.}
+    \label{fig:maglev}
+\end{figure}
+}{
+\begin{figure}[H]
+    \centering
+    \fbox{\parbox[c][6cm][c]{0.85\textwidth}{
+    \centering Insertar aquí la imagen de la planta MAGLEV.
+    }}
+    \caption{Planta de levitación magnética.}
+\end{figure}
+}
+
+La linealización alrededor del equilibrio presenta un autovalor positivo, por lo que el punto de levitación es inestable en lazo abierto. La matriz de controlabilidad tiene rango completo, lo que indica controlabilidad local.
+
+\subsection{Normalización}
+
+Se utilizan coordenadas desplazadas y normalizadas:
+
+\begin{equation}
+    s_1=\frac{x_b-x_{eq}}{0.001},
+    \qquad
+    s_2=\frac{v_b}{0.2},
+    \qquad
+    s_3=\frac{i_c-i_{eq}}{0.3},
+\end{equation}
+
+y una entrada normalizada
+
+\begin{equation}
+    w=\frac{v_c-v_{eq}}{3}.
+\end{equation}
+
+De esta manera, el equilibrio se ubica en $s=0$.
+
+\subsection{Construcción de una CLF para MAGLEV}
+
+A diferencia del péndulo, para el MAGLEV no se dispone inicialmente de una CLF específica. Por ello se añade una etapa auxiliar: se utiliza la linealización normalizada y un diseño LQR para construir una función candidata.
+
+Con
+
+\begin{equation}
+    Q=I,
+    \qquad
+    R=1,
+\end{equation}
+
+la ecuación algebraica de Riccati produce
+
+\begin{equation}
+P=
+\begin{bmatrix}
+0.17927471 & 0.56650232 & -0.18227005\\
+0.56650232 & 1.88422401 & -0.62231600\\
+-0.18227005 & -0.62231600 & 0.23110130
+\end{bmatrix}.
+\end{equation}
+
+Todos los autovalores de $P$ son positivos, por lo que se define
+
+\begin{equation}
+    \boxed{
+    V_{\mathrm{MAGLEV}}(s)=s^TPs
+    }.
+\end{equation}
+
+El LQR no se utiliza como controlador final; únicamente proporciona una función candidata compatible con la metodología posterior.
+
+\subsection{Comparación de las funciones de Lyapunov}
+
+Las funciones de Lyapunov del artículo y de la extensión son diferentes porque corresponden a plantas distintas.
+
+\begin{table}[H]
+\centering
+\caption{Comparación entre las funciones de Lyapunov.}
+\begin{tabular}{p{0.28\textwidth}p{0.31\textwidth}p{0.31\textwidth}}
+\toprule
+Característica & Péndulo invertido & MAGLEV\\
+\midrule
+Variables & $\theta,\dot{\theta}$ & posición, velocidad, corriente\\
+Tipo de CLF & trigonométrica/no lineal & cuadrática\\
+Representación EDMD & polinomial tras lifting & polinomial directamente en $s$\\
+Grado & hasta 3 & 2\\
+Construcción & seleccionada para el péndulo & Riccati/LQR auxiliar\\
+Equilibrio & $(0,0)$ & $x_b=6$ mm, $v_b=0$, $i_c=i_{eq}$\\
+Dominio & cilindro asociado al ángulo & región local alrededor de $s=0$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cerca de $\theta=0$ puede utilizarse
+
+\begin{equation}
+    \cos(\theta)
+    \approx
+    1-\frac{\theta^2}{2},
+\end{equation}
+
+por lo que, para $\alpha=100$,
+
+\begin{equation}
+    V_{\mathrm{pend}}
+    \approx
+    150.5\theta^2
+    +
+    0.5\dot{\theta}^2.
+\end{equation}
+
+Aunque la CLF del artículo es no lineal, localmente también presenta comportamiento cuadrático. La función del MAGLEV incorpora además términos cruzados entre posición, velocidad y corriente.
+
+\subsection{Generación de datos}
+
+Debido a la fuerte inestabilidad del MAGLEV se utilizaron muchas trayectorias cortas en lugar de pocas trayectorias largas. La excitación en lazo abierto se definió como
+
+\begin{equation}
+    w(t)=A\sin(\omega t+\phi).
+\end{equation}
+
+Se utilizaron 300 trayectorias con semilla reproducible y un intervalo de muestreo de $0.001$ s.
+
+La ejecución final produjo
+
+\begin{equation}
+    N=11963
+\end{equation}
+
+pares válidos, con matrices
+
+\begin{equation}
+    X\in\mathbb{R}^{11963\times 3},
+    \qquad
+    Y\in\mathbb{R}^{11963\times 3},
+    \qquad
+    U\in\mathbb{R}^{11963\times 1}.
+\end{equation}
+
+\subsection{Diccionarios y EDMD}
+
+Se utilizaron todos los monomios de grado total
+
+\begin{equation}
+    \deg(\phi)\leq3,
+    \qquad
+    \deg(\psi)\leq4.
+\end{equation}
+
+El diccionario $\psi$ contiene 35 monomios y, al incorporar la entrada, la matriz utilizada por EDMD tiene 70 columnas. La matriz presentó rango columna completo:
+
+\begin{equation}
+    \operatorname{rank}(\Psi)=70.
+\end{equation}
+
+En la ejecución final, el error relativo de ajuste EDMD fue aproximadamente
+
+\begin{equation}
+    e_{\mathrm{EDMD}}
+    =
+    7.16\times10^{-5}
+    \approx
+    0.00716\%.
+\end{equation}
+
+La validación local del generador frente a la linealización física produjo errores relativos aproximados de
+
+\begin{equation}
+    e_A\approx2.12\%,
+    \qquad
+    e_B\approx1.72\%.
+\end{equation}
+
+\subsection{Derivada de Lyapunov aprendida}
+
+A partir del generador se construyeron las aproximaciones
+
+\begin{equation}
+    \dot V_{\mathrm{EDMD}}
+    =
+    L_fV(s)
+    +
+    L_gV(s)w.
+\end{equation}
+
+La aproximación inicial presentó pequeños términos constantes y lineales incompatibles con la estructura conocida del equilibrio. Por ello se realizó una corrección estructural imponiendo
+
+\begin{equation}
+    L_fV(0)=0,
+    \qquad
+    L_gV(0)=0.
+\end{equation}
+
+Al comparar la derivada aprendida corregida con la derivada calculada directamente sobre la planta no lineal se obtuvo aproximadamente un $7.47\%$ de error relativo y un $97.76\%$ de coincidencia de signo.
+
+\subsection{Selección de la región SOS}
+
+Se evaluaron regiones locales de la forma
+
+\begin{equation}
+    \Omega_\rho
+    =
+    \left\{
+    s\in\mathbb{R}^3:
+    |s_i|\leq\rho
+    \right\}.
+\end{equation}
+
+La región seleccionada para la síntesis fue
+
+\begin{equation}
+    \boxed{
+    \Omega=[-0.03,0.03]^3
+    }.
+\end{equation}
+
+\subsection{Síntesis SOS}
+
+Se permitió inicialmente un controlador polinomial de grado máximo 2 y multiplicadores SOS de grado 4. La función objetivo utilizó regularización $L_1$ para favorecer una solución dispersa.
+
+El problema fue resuelto con MOSEK y el solver reportó estado \textit{optimal}. En la ejecución final se obtuvo
+
+\begin{equation}
+    \boxed{
+    w(s)
+    =
+    2.029948\,s_1
+    +
+    7.253064\,s_2
+    -
+    2.408005\,s_3
+    }.
+\end{equation}
+
+Aunque se permitió un controlador cuadrático, únicamente permanecieron activos términos lineales.
+
+% ============================================================
+\section{Resultados}
+% ============================================================
+
+\subsection{Validación nominal del MAGLEV}
+
+El controlador fue aplicado directamente sobre el modelo no lineal desde
+
+\begin{equation}
+    s(0)
+    =
+    \begin{bmatrix}
+    0.025 & 0 & 0
+    \end{bmatrix}^{T}.
+\end{equation}
+
+La simulación convergió al punto de equilibrio. La posición final fue aproximadamente
+
+\begin{equation}
+    x_f=6.0000348\text{ mm},
+\end{equation}
+
+con un error final del orden de $10^{-5}$ mm.
+
+La función de Lyapunov disminuyó desde
+
+\begin{equation}
+    V(0)=1.12047\times10^{-4}
+\end{equation}
+
+hasta
+
+\begin{equation}
+    V(t_f)=2.60\times10^{-11}.
+\end{equation}
+
+En esta trayectoria, el $99.3\%$ de las muestras presentó $\dot V\leq0$. Las pequeñas excursiones positivas observadas sobre la planta física son coherentes con el hecho de que la certificación SOS se realiza sobre el modelo aprendido y no directamente sobre la dinámica física exacta.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figuras/maglev_pos.png}
+    \caption{Respuesta de posición del MAGLEV con el controlador EDMD--SOS.}
+    \label{fig:maglev_pos}
+\end{figure}
+
+\subsection{Robustez dentro de la región SOS}
+
+Se evaluaron 300 condiciones iniciales aleatorias dentro de $\Omega=[-0.03,0.03]^3$. Las 300 integraciones finalizaron correctamente y las 300 trayectorias fueron clasificadas como estabilizadas.
+
+\begin{equation}
+    \boxed{
+    300/300=100\%
+    }.
+\end{equation}
+
+La máxima norma final observada fue aproximadamente $2.73\times10^{-4}$ y el máximo error final de posición fue $2.39\times10^{-4}$ mm.
+
+La derivada física de Lyapunov no fue estrictamente no positiva durante la totalidad de todas las trayectorias: el peor caso presentó un $93\%$ de muestras con $\dot V\leq0$. Esto refuerza la necesidad de distinguir entre la certificación obtenida sobre el modelo EDMD y la validación numérica realizada sobre la planta no lineal.
+
+\subsection{Región empírica de estabilización}
+
+También se evaluaron regiones progresivamente mayores.
+
+\begin{table}[H]
+\centering
+\caption{Región empírica de estabilización del controlador MAGLEV.}
+\label{tab:robustez_maglev}
+\begin{tabular}{ccccc}
+\toprule
+$\rho$ & Pruebas & Estabilizadas & Éxito & Máx. $|w|$\\
+\midrule
+0.03 & 100 & 100 & 100\% & 0.2919\\
+0.05 & 100 & 100 & 100\% & 0.4866\\
+0.10 & 100 & 100 & 100\% & 0.9738\\
+0.20 & 100 & 90  & 90\%  & 1.9501\\
+0.30 & 100 & 65  & 65\%  & 2.9290\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Los resultados muestran que el controlador conserva un alto porcentaje de éxito más allá de la región utilizada durante la síntesis. Sin embargo, al aumentar $\rho$ también aumenta considerablemente el esfuerzo de control y se opera progresivamente más lejos del dominio utilizado durante la adquisición de datos.
+
+% ============================================================
+\section{Discusión}
+% ============================================================
+
+La reproducción del artículo se considera exitosa y reproducible. La ley obtenida conserva exactamente los dos términos polinomiales reportados por los autores, aunque los coeficientes difieren aproximadamente un $5\%$. Ambos controladores estabilizan el péndulo bajo la misma simulación, pero se observan diferencias en tiempo de establecimiento y esfuerzo de control.
+
+La extensión al MAGLEV muestra que el procedimiento puede trasladarse a una planta no lineal diferente, pero no de manera completamente mecánica. La principal adaptación fue la construcción de una función de Lyapunov candidata, ya que la CLF del péndulo está ligada a su dinámica angular y no resulta apropiada para la planta electromecánica.
+
+Otra diferencia relevante corresponde a la generación de datos. Debido a la fuerte inestabilidad en lazo abierto del MAGLEV fue necesario utilizar numerosas trayectorias cortas y detener la integración al abandonar una región local de interés.
+
+El bajo error de ajuste EDMD y la proximidad entre las dinámicas lineales aprendidas y físicas indican que el modelo levantado captura adecuadamente la dinámica dominante alrededor del equilibrio. No obstante, la aproximación de $\dot V$ no es exacta. La corrección estructural introducida antes de la optimización SOS fue necesaria para imponer propiedades conocidas del equilibrio.
+
+% ============================================================
+\section{Conclusiones}
+% ============================================================
+
+La metodología EDMD-Koopman-CLF-SOS propuesta por Bramburger, Dahdah y Forbes pudo reproducirse computacionalmente para el caso del péndulo invertido. La reproducción conservó la estructura del controlador publicado, con diferencias relativas cercanas al $5\%$ en sus coeficientes.
+
+La simulación comparativa mostró que ambos controladores estabilizan el sistema. El controlador publicado presentó un tiempo de establecimiento ligeramente menor, mientras que el controlador reproducido requirió un esfuerzo de control inferior bajo las condiciones evaluadas.
+
+La metodología también pudo extenderse a una planta MAGLEV no lineal e inestable en lazo abierto. Para ello fue necesario construir una nueva función de Lyapunov mediante una etapa auxiliar basada en linealización y Riccati/LQR, evidenciando que la metodología general es transferible aunque algunos componentes deben adaptarse a la nueva planta.
+
+El operador EDMD obtenido para el MAGLEV reprodujo adecuadamente la dinámica local dominante y permitió construir una aproximación útil de la derivada de Lyapunov. La optimización SOS produjo un controlador lineal disperso en los estados normalizados, aun cuando la búsqueda permitía términos cuadráticos.
+
+El controlador final estabilizó el modelo no lineal del MAGLEV en la condición nominal y en el $100\%$ de 300 condiciones iniciales evaluadas dentro de la región de síntesis. También mostró capacidad de estabilización fuera de dicha región, aunque con una disminución progresiva del porcentaje de éxito y un incremento del esfuerzo de control.
+
+Finalmente, los resultados respaldan la utilidad de la metodología para síntesis de control basada en datos, pero también muestran que la calidad del diccionario, el dominio de datos, la selección de la CLF y la diferencia entre el modelo aprendido y la planta física son aspectos determinantes al interpretar una certificación SOS.
+
+% ============================================================
+% Bibliografía
+% ============================================================
+\begin{thebibliography}{9}
+
+\bibitem{bramburger2024}
+J. J. Bramburger, S. Dahdah y J. R. Forbes,
+``Synthesizing Control Laws from Data using Sum-of-Squares Optimization,''
+\textit{2024 IEEE Conference on Control Technology and Applications (CCTA)}, 2024.
+
+\bibitem{khalil2002}
+H. K. Khalil,
+\textit{Nonlinear Systems}, 3rd ed.
+Prentice Hall, 2002.
+
+\bibitem{williams2015}
+M. O. Williams, I. G. Kevrekidis y C. W. Rowley,
+``A Data-Driven Approximation of the Koopman Operator: Extending Dynamic Mode Decomposition,''
+\textit{Journal of Nonlinear Science}, vol. 25, no. 6, pp. 1307--1346, 2015.
+
+\bibitem{mauroy2020}
+A. Mauroy, I. Mezi{\'c} y Y. Susuki, eds.,
+\textit{The Koopman Operator in Systems and Control}.
+Springer, 2020.
+
+\end{thebibliography}
+
+\end{document}
