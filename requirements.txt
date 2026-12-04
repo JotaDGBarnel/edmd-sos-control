@@ -1,0 +1,8 @@
+numpy
+scipy
+matplotlib
+sympy
+pandas
+picos
+mosek
+SumOfSquares
